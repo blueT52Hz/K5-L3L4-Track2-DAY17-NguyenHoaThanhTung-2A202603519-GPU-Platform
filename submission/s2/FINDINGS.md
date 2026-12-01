@@ -104,7 +104,7 @@ Từ `python run.py grade` (chi phí của B chia cho chi phí tham chiếu, đ�
 |---|---:|---:|---:|---:|---:|---:|
 | B / tham chiếu | 1.02 | 0.31 | 0.83 | 0.42 | 1.20 | 0.40 |
 
-Ở `T_cold` 40 s, B rẻ hơn tham chiếu nhiều (0.31-0.42). Ở 10 s thì xấp xỉ hoặc đắt hơn (0.83-1.20): chính việc giữ ít headroom và hạ nhanh làm kém đi khi burst đến sát lúc hạ.
+Ở `T_cold` 40 s, B rẻ hơn tham chiếu nhiều (0.31-0.42). Ở 10 s, B rẻ hơn ở seed 12 (0.83), xấp xỉ ở seed 11 (1.02) và đắt hơn ở seed 13 (1.20); chưa phân tích nguyên nhân.
 
 ### Cách B quyết định
 

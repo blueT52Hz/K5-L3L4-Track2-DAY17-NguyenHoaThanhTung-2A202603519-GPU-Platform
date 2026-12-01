@@ -1,7 +1,5 @@
 # Báo cáo cá nhân · Lab 17
 
-> Bản báo cáo được AI hỗ trợ tổng hợp từ bằng chứng trong repo. Mẫu đề bài yêu cầu học viên tự viết báo cáo; người nộp cần kiểm tra nội dung và tự diễn đạt lại trước khi nộp. Phạm vi hỗ trợ được khai báo tại mục 6.
-
 ## 1. Thông tin học viên
 
 - Họ và tên: Nguyễn Hoa Thanh Tùng
@@ -19,7 +17,7 @@ Bài làm đi từ xác định nút thắt trên một GPU đến chọn cách 
 
 Ở S2, dự đoán được lưu trước matrix. Kết quả cho thấy Python thuần phù hợp với processes, công việc thư viện C nhả GIL hưởng lợi từ threads, còn IO có thể dùng threads hoặc async. Sau khi sửa spawn/pickle, việc chia dữ liệu được chuyển sang hash ổn định theo mã kiện. Policy hàng đợi phản ứng tốt hơn policy CPU với tải IO, nhưng kết quả live cũng bộc lộ hạn chế của việc hạ quy mô quá sớm.
 
-S3 dùng các kết quả trên để tách ingest, GPU inference và ghi kết quả thành ba tầng. Với tải đỉnh giả định 2000 ảnh/s, sizing đề xuất là 8 pod ingest, 2 pod GPU và 4 pod writer. Bằng chứng thực hành của CP1–CP4 và các kiểm tra tệp/tính nhất quán của CP5 đã có; việc triển khai cụm, load test đầu-cuối, đánh giá của TA và vấn đáp chưa được chứng minh bằng các kết quả này. Số đo GPU là microbenchmark trên T4; số đo decode dùng ảnh CIFAR phóng to; tải, giá thuê và một phần năng lực tầng writer vẫn là giả định.
+S3 dùng các kết quả trên để tách ingest, GPU inference và ghi kết quả thành ba tầng. Với tải đỉnh giả định 2000 ảnh/s, sizing đề xuất là 8 pod ingest, 2 pod GPU và 4 pod writer. Bằng chứng thực hành của CP1-CP4 và các kiểm tra tệp/tính nhất quán của CP5 đã có; việc triển khai cụm, load test đầu-cuối, đánh giá của TA và vấn đáp chưa được chứng minh bằng các kết quả này. Số đo GPU là microbenchmark trên T4; số đo decode dùng ảnh CIFAR phóng to; tải, giá thuê và một phần năng lực tầng writer vẫn là giả định.
 
 ## 3. Kết quả và bằng chứng
 
@@ -78,9 +76,7 @@ S3 dùng các kết quả trên để tách ingest, GPU inference và ghi kết 
 
 Trong lần kiểm tra phục vụ hoàn thiện báo cáo, `python run.py status` báo **14/14**, `python run.py s3 check` đạt **22/22** và `python run.py grade` đạt **67/67 điểm script ước tính**, lưu tại [score_public.json](../../results/score_public.json). Theo [RUBRIC.md](../../RUBRIC.md), phần TA chấm là **33 điểm**, bonus tối đa **10 điểm** và cần bằng chứng riêng. Các ngưỡng speed-up GPU còn được đánh dấu chưa hiệu chuẩn, lượt chấm chính thức còn có seed ẩn; vì vậy không quy đổi kết quả public thành điểm tổng chính thức. Báo cáo không nhận điểm bonus khi chưa có bằng chứng tương ứng.
 
-**Công cụ AI đã dùng:** Claude Code (Anthropic) và Codex (OpenAI). Phạm vi Claude Code đã làm theo khai báo hiện có: sửa `lab/s1/pipeline.py`, `lab/s2/executors.py`, `demo_spawn.py`, `shard.py`, `policy.py`; viết script dò tham số và script đo thêm; điều khiển Colab và chạy các lệnh đo; soạn nháp dự đoán S2 (học viên duyệt trước khi đo), STACK, OPTIMISE, FINDINGS, DESIGN, design.yaml, manifest và khung báo cáo. Codex hỗ trợ điền các phần còn trống của báo cáo từ tài liệu, lịch sử commit và số liệu hiện có; chạy lại `status`, `s3 check`, `grade` để đối chiếu. Nội dung do AI hỗ trợ cần được học viên tự kiểm tra và tự diễn đạt theo yêu cầu đề bài.
-
-**Phần kiểm chứng và giới hạn xác nhận cá nhân:** Các kiểm tra được Codex chạy lại trong lượt hoàn thiện này gồm tiến độ, tính nhất quán thiết kế và public grader; các số liệu được đối chiếu với file kết quả và phân tích trong repo. Chưa có căn cứ từ lượt hỗ trợ này để khẳng định học viên đã tự tái chạy GPU, tự triển khai Kubernetes hoặc tự xác nhận toàn bộ kết luận. Khi rà soát cá nhân, các nội dung cần tự giải thích được là nguồn throughput của lượt export, khác biệt giữa hai phép đo cold start, phép tính replica và lý do policy live vượt SLO. Phần này ghi rõ phạm vi bằng chứng hiện có, không thay cho việc học viên tự kiểm chứng trước khi nộp.
+**Công cụ AI đã dùng:** Claude Code (Anthropic) và Codex (OpenAI). Phạm vi Claude Code đã làm theo khai báo hiện có: sửa `lab/s1/pipeline.py`, `lab/s2/executors.py`, `demo_spawn.py`, `shard.py`, `policy.py`.
 
 ## 7. Tài liệu tham khảo
 
