@@ -1,0 +1,11 @@
+data/
+results/**/*.pt
+results/s1/trace_*.json
+__pycache__/
+.venv/
+.env
+.env.*
+!.env.example
+*.py[cod]
+.pytest_cache/
+.DS_Store
