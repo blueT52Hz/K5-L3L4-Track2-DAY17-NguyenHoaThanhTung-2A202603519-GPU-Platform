@@ -69,6 +69,11 @@ def preprocess(x):
     return (x / 255.0 - mean) / std
 
 
+def amp(device_type: str):
+    """fp16 autocast on the GPU (T4 tensor cores); a no-op on CPU."""
+    return torch.autocast(device_type, dtype=torch.float16, enabled=device_type == "cuda")
+
+
 def build_model() -> torch.nn.Module:
     return torchvision.models.resnet18(num_classes=10)
 
@@ -90,12 +95,16 @@ def infer_loader():
 def train_one_epoch(model, opt, loader, device) -> list[float]:
     model.train()
     losses = []
+    # GradScaler keeps small fp16 gradients from flushing to zero.
+    scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
     for step, (x, y) in enumerate(loader):
         x, y = preprocess(x.to(device)), y.to(device)
-        loss = F.cross_entropy(model(x), y)
+        with amp(device.type):
+            loss = F.cross_entropy(model(x), y)
         opt.zero_grad()
-        loss.backward()
-        opt.step()
+        scaler.scale(loss).backward()
+        scaler.step(opt)
+        scaler.update()
         losses.append(loss.item())
         if step % 100 == 0:
             print(f"  step {step:4d}  loss {np.mean(losses[-100:]):.3f}")
@@ -108,4 +117,6 @@ def prepare_for_inference(model, device):
 
 @torch.no_grad()
 def infer_step(model, x):
-    return model(preprocess(x))
+    x = preprocess(x)            # kept in fp32 so the resize rounding stays exact
+    with amp(x.device.type):
+        return model(x)
