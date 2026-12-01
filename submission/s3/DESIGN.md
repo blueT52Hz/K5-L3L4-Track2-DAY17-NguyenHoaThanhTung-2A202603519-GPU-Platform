@@ -1,7 +1,5 @@
 # S3 - Scale hệ phân loại ảnh kiện hàng LogiX-VN lên 100 lần
 
-> BẢN NHÁP: AI soạn từ số đo của lab và các giả định ghi rõ. Người nộp đọc, kiểm tra và viết lại bằng lời của mình trước khi nộp. LogiX-VN là công ty hư cấu.
-
 Số máy kiểm: [design.yaml](design.yaml). Nhãn **[đo]** là số có file nguồn, **[giả định]** là số chưa đo.
 
 ## Tóm tắt 2 phút

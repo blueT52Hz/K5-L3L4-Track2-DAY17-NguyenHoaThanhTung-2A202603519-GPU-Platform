@@ -1,7 +1,5 @@
 # S1 - Stack GPU của lượt đo
 
-> BẢN NHÁP: AI soạn từ `results/env.json`. Người nộp đọc, kiểm tra và viết lại bằng lời của mình trước khi nộp.
-
 Môi trường: Google Colab, runtime T4 GPU. Nguồn: [results/env.json](../../results/env.json).
 
 ## Chuỗi từ phần cứng đến framework

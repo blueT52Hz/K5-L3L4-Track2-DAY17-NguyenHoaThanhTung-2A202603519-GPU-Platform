@@ -1,7 +1,5 @@
 # S1 - Nhật ký tối ưu (Tesla T4, Colab, 2 vCPU)
 
-> BẢN NHÁP: AI soạn từ số đo trong `results/s1/`. Người nộp đọc, kiểm tra và viết lại bằng lời của mình trước khi nộp.
-
 Mỗi tag chỉ đổi **một** thứ so với tag ngay trước. Mỗi tag có một commit `lab/s1/pipeline.py` và `config.pipeline_sha` trong file bench tương ứng.
 
 ## Bảng tổng

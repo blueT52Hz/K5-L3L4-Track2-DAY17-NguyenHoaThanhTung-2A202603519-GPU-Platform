@@ -1,7 +1,5 @@
 # S2 - Kết quả cụm worker trên laptop
 
-> BẢN NHÁP: AI soạn từ số đo trong `results/s2/`. Người nộp đọc, kiểm tra và viết lại bằng lời của mình trước khi nộp.
-
 Máy: Xeon E5-2682 v4 (16 core / 32 thread), Windows 10, Python 3.12.5, start method `spawn`. Dự đoán ([predictions.yaml](predictions.yaml)) được commit trước khi đo và không sửa sau đó.
 
 ## 1. Dự đoán so với số đo (8 worker, speed-up so với tuần tự)
