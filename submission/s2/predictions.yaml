@@ -1,0 +1,7 @@
+# Section 2 - dự đoán viết TRƯỚC `python run.py s2 matrix`. Không sửa sau khi đã đo.
+# Máy: Xeon E5-2682 v4, 16 core / 32 thread, Windows 10 (spawn).
+# 8 là số worker `check local` sẽ gợi ý (min(8, số CPU logic)).
+n_workers: 8
+w1_route_cost:   {threads: 0.9, processes: 4.5, async: 1.0, why: "Python thuần giữ GIL nên threads và async không chạy song song; processes có GIL riêng nhưng 16 task chia 8 worker và trả phí spawn trên Windows nên thấp hơn 8x."}
+w2_checksum:     {threads: 6.0, processes: 4.5, async: 1.0, why: "sha256 nhả GIL trong C nên threads gần số worker, trừ tranh chấp bộ nhớ; processes cũng song song nhưng mất thời gian spawn; async gọi hàm đồng bộ nên chặn event loop."}
+w3_remote_call:  {threads: 7.5, processes: 4.5, async: 7.8, why: "Chờ mạng 60 ms, GIL được nhả; 96 task giới hạn 8 đồng thời nên trần gần 8x; processes bị phí spawn kéo xuống; async có overhead nhỏ nhất."}
