@@ -49,16 +49,39 @@ def policy_cpu(obs: Obs, mem: dict) -> int:
     return desired
 
 
-def policy_queue(obs: Obs, mem: dict) -> int:
-    """TODO (section 2, stage 6): scale on the work that is waiting, not on CPU.
+# Chosen from submission/s2/tune-queue-policy.py (seeds 100-199, holdout 500-699).
+TARGET_UTIL = 0.45       # share of capacity that steady arrivals may use
+DRAIN_S = 5.0            # clear the waiting backlog within this many seconds
+TREND_LOOKAHEAD_S = 30.0 # follow a rising arrival rate this far ahead (never beyond cold_s)
+MIN_HOLD_S = 10.0        # scale down only after demand stayed low this long ...
+HOLD_PER_COLD = 0.0      # ... or this many cold starts; the one-burst lab trace rewards 0
 
-    Things a good answer thinks about (no formula given on purpose):
-      * how much work one worker clears per decision interval
-      * workers that are still starting will help soon, but not now
-      * a burst that lasts less than one cold start
-      * scaling down too eagerly, then paying the cold start again
+
+def policy_queue(obs: Obs, mem: dict) -> int:
+    """Scale on arriving and waiting work, not on CPU.
+
+    The answer is a TOTAL (ready + starting), so workers still in cold start are
+    already counted: the controller only adds the difference.
     """
-    raise NotImplementedError("TODO: section 2, stage 6")
+    # Arrival rate: what is being served now plus how fast the queue grew.
+    arrivals = max(0.0, obs.running + (obs.waiting - mem.get("waiting", 0)) / DECIDE_EVERY)
+    slope = (arrivals - mem.get("arrivals", arrivals)) / DECIDE_EVERY
+    mem["waiting"], mem["arrivals"] = obs.waiting, arrivals
+
+    # A new worker helps only after cold_s, so aim at the rate expected by then.
+    forecast = arrivals + max(0.0, slope) * min(obs.cold_s, TREND_LOOKAHEAD_S)
+    demand = forecast / (obs.capacity * TARGET_UTIL) + obs.waiting / (obs.capacity * DRAIN_S)
+    desired = max(MIN_WORKERS, min(MAX_WORKERS, math.ceil(demand)))
+
+    # Scale up at once; scale down to the highest recent need, so a short dip
+    # does not force us to pay the cold start again.
+    hold = max(MIN_HOLD_S, HOLD_PER_COLD * obs.cold_s)
+    recent = [(t, d) for t, d in mem.get("recs", []) if obs.t - t <= hold]
+    mem["recs"] = recent = recent + [(obs.t, desired)]
+    current = obs.ready + obs.starting
+    if desired < current:
+        desired = min(current, max(d for _, d in recent))
+    return desired
 
 
 POLICIES = {"cpu": policy_cpu, "queue": policy_queue}
