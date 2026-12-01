@@ -66,7 +66,7 @@ def preprocess(x):
     x = F.interpolate(x, size=(IMAGE_SIZE, IMAGE_SIZE), mode="bilinear", align_corners=False)
     x = torch.floor(x + 0.5)
     mean, std = _stats(x.device)
-    return (x / 255.0 - mean) / std
+    return ((x / 255.0 - mean) / std).contiguous(memory_format=torch.channels_last)
 
 
 def amp(device_type: str):
@@ -75,7 +75,8 @@ def amp(device_type: str):
 
 
 def build_model() -> torch.nn.Module:
-    return torchvision.models.resnet18(num_classes=10)
+    model = torchvision.models.resnet18(num_classes=10)
+    return model.to(memory_format=torch.channels_last)   # NHWC kernels for cuDNN fp16
 
 
 def make_optimizer(model):
