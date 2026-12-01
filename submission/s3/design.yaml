@@ -1,0 +1,73 @@
+# Machine-readable half of the design. Reasons and sources are in DESIGN.md.
+app:
+  name: "LogiX-VN parcel image classification"
+  one_line: "100 sorting lanes send parcel crops to be classified before the diverter (LogiX-VN is fictional)"
+load:
+  peak_rps: 2000        # 100 lanes x 5 parcels/s x 4 cameras (assumption)
+  peak_to_avg: 3
+  slo_p95_ms: 200
+  assumption_why: "A sorter lane runs about 5 parcels/s at inbound waves, 4 camera crops per parcel; camera to diverter is 1 m at 2 m/s (500 ms), so p95 200 ms leaves 300 ms for actuation and retries."
+tiers:
+  - name: ingest
+    kind: Deployment
+    bound: cpu
+    load_share: 1.0
+    per_replica_rps: 470    # measured 2-thread JPEG decode + resize (decode-measurements.json), taken for a 4 vCPU pod
+    target_util: 0.6
+    replicas_peak: 8
+    replicas_min: 2
+    latency_s: 0.02         # assumption: decode p95 5.6 ms plus receive, queueing and forward
+    in_flight: 40
+    cold_start_s: 3         # assumption: small CPU image already on the node
+    scale_signal: concurrency
+    gpu: {type: none, per_replica: 0, sharing: none}
+  - name: classifier-gpu
+    kind: Deployment
+    bound: gpu
+    load_share: 1.0
+    per_replica_rps: 2400   # measured batch 8 throughput on T4 (serving-measurements.json)
+    target_util: 0.7
+    replicas_peak: 2
+    replicas_min: 1
+    latency_s: 0.01         # 5 ms batching window + 3.8 ms measured p95 at batch 8
+    in_flight: 20
+    cold_start_s: 5.74      # measured: median fresh process to first prediction, node and image already present
+    scale_signal: queue_depth
+    gpu: {type: nvidia-t4, per_replica: 1, sharing: dedicated}
+  - name: result-writer
+    kind: Deployment
+    bound: io
+    load_share: 1.0
+    per_replica_rps: 870    # section 2 W3 async: 108.7 calls/s at 8 in flight, scaled linearly to 64 (assumption)
+    target_util: 0.7
+    replicas_peak: 4
+    replicas_min: 2
+    latency_s: 0.074        # section 2 W3: 0.883 s / 12 rounds
+    in_flight: 148
+    cold_start_s: 2         # assumption
+    scale_signal: queue_depth
+    gpu: {type: none, per_replica: 0, sharing: none}
+evidence:
+  from_s1: {X_gpu_img_s: 21348.43436186956, T_cold_s: 0.21802869099997224}
+  from_s2: {queue_policy_p95_wait_s: 0, cpu_policy_p95_wait_s: 182}
+cost:
+  gpu_hour_usd: 0.54            # assumption: 4 vCPU VM with one T4, on demand; check current price
+  gpu_hours_per_day_min: 24     # one replica all day
+  gpu_hours_per_day_peak: 48    # two replicas all day (planned schedule uses 40)
+  usd_per_1k_requests: 0.00061  # 35.04 USD/day over 57.6 million images/day
+failure_modes:
+  - what: "A GPU pod or node is lost during a wave (XID error, node failure)"
+    detect: "DCGM_FI_DEV_XID_ERRORS above 0, or ready classifier replicas below 2 for 30 s"
+    respond: "The other replica serves 2400 images/s even at batch 8, above the 2000 peak; drain the node and replace it"
+  - what: "Truck unloading burst pushes arrivals above capacity"
+    detect: "parcel_queue_depth above 64 per replica for 15 s, or p95 above 100 ms (half the SLO)"
+    respond: "Batcher grows toward 64; KEDA adds a replica; requests older than 150 ms are routed to the manual lane"
+  - what: "A dirty or badly lit camera sends images the model cannot classify"
+    detect: "Share of low-confidence predictions per camera above 10 percent over 5 minutes"
+    respond: "Route that lane to manual sorting, ticket maintenance, exclude those frames from retraining"
+  - what: "Serving preprocessing drifts from the training preprocessing after a change"
+    detect: "Startup check on a 200-image golden set; agreement with the reference below 98 percent"
+    respond: "Pod stays not Ready so the old ReplicaSet keeps serving; roll back the image"
+  - what: "Result store slows down and writer backlog grows"
+    detect: "Queue consumer lag rising for 2 minutes; writer p95 above 300 ms"
+    respond: "Sorting stays on the synchronous path; events buffer in the queue partitioned by parcel id; scale writers"

@@ -1,0 +1,55 @@
+# CPU tier (JPEG decode + resize, synchronous path) and IO tier (async event writer).
+# Image names are placeholders: no image is built in this lab.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: parcel-ingest, namespace: logix-prod}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: parcel-ingest}
+  template:
+    metadata:
+      labels: {app: parcel-ingest}
+    spec:
+      priorityClassName: logix-serving
+      containers:
+        - name: ingest
+          image: registry.example.com/logix/parcel-ingest:1.0.0
+          args: ["--decode-threads=2", "--upstream=http://parcel-classifier-gpu", "--deadline-ms=150"]
+          ports: [{name: http, containerPort: 8080}]
+          resources:
+            requests: {cpu: "4", memory: 2Gi}
+            limits: {memory: 3Gi}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata: {name: parcel-ingest, namespace: logix-prod}
+spec:
+  selector: {app: parcel-ingest}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: parcel-result-writer, namespace: logix-prod}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: parcel-result-writer}
+  template:
+    metadata:
+      labels: {app: parcel-result-writer}
+    spec:
+      containers:
+        - name: writer
+          image: registry.example.com/logix/parcel-result-writer:1.0.0
+          args: ["--max-in-flight=64", "--partition-key=parcel_id"]
+          ports: [{name: http, containerPort: 8080}]
+          resources:
+            requests: {cpu: "1", memory: 512Mi}
+            limits: {memory: 1Gi}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5

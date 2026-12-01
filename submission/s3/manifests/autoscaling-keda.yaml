@@ -1,0 +1,59 @@
+# Scale on waiting work and on the known inbound waves, not on CPU.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: parcel-classifier-gpu, namespace: logix-prod}
+spec:
+  scaleTargetRef: {name: parcel-classifier-gpu}
+  minReplicaCount: 1            # night floor
+  maxReplicaCount: 3
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown: {stabilizationWindowSeconds: 600}
+  triggers:
+    - type: cron                # two replicas ready before the first wave
+      metadata:
+        timezone: Asia/Ho_Chi_Minh
+        start: "30 5 * * *"
+        end: "30 21 * * *"
+        desiredReplicas: "2"
+    - type: prometheus          # images waiting in the batcher, per replica
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://prometheus.monitoring:9090
+        query: sum(parcel_queue_depth{app="parcel-classifier-gpu"})
+        threshold: "64"
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: parcel-ingest, namespace: logix-prod}
+spec:
+  scaleTargetRef: {name: parcel-ingest}
+  minReplicaCount: 2
+  maxReplicaCount: 12
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown: {stabilizationWindowSeconds: 300}
+  triggers:
+    - type: prometheus          # in-flight requests per ingest pod
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://prometheus.monitoring:9090
+        query: sum(parcel_ingest_in_flight)
+        threshold: "6"
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: parcel-result-writer, namespace: logix-prod}
+spec:
+  scaleTargetRef: {name: parcel-result-writer}
+  minReplicaCount: 2
+  maxReplicaCount: 6
+  triggers:
+    - type: prometheus          # events waiting in the queue per writer pod
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://prometheus.monitoring:9090
+        query: sum(parcel_result_queue_lag)
+        threshold: "500"

@@ -1,0 +1,62 @@
+# GPU tier: ResNet-18 with dynamic batching (max batch 64, max wait 5 ms).
+# Image names are placeholders: no image is built in this lab.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: parcel-classifier-gpu
+  namespace: logix-prod
+  labels: {app: parcel-classifier-gpu, team: sorting}
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}   # no spare GPU assumed for surge
+  selector:
+    matchLabels: {app: parcel-classifier-gpu}
+  template:
+    metadata:
+      labels: {app: parcel-classifier-gpu, team: sorting}
+    spec:
+      priorityClassName: logix-serving        # outranks training jobs
+      nodeSelector: {cloud.google.com/gke-accelerator: nvidia-tesla-t4}
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector: {matchLabels: {app: parcel-classifier-gpu}}
+      containers:
+        - name: server
+          image: registry.example.com/logix/parcel-classifier:1.0.0
+          args: ["--max-batch=64", "--max-wait-ms=5", "--precision=fp16", "--max-queue=2000"]
+          ports: [{name: http, containerPort: 8080}]
+          resources:
+            requests: {cpu: "2", memory: 4Gi, nvidia.com/gpu: 1}
+            limits: {memory: 6Gi, nvidia.com/gpu: 1}
+          startupProbe:                       # allows 60 s for load + warm-up
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:                     # 200 only after weights are loaded and warmed up
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata: {name: parcel-classifier-gpu, namespace: logix-prod}
+spec:
+  selector: {app: parcel-classifier-gpu}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: parcel-classifier-gpu, namespace: logix-prod}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: parcel-classifier-gpu}}
